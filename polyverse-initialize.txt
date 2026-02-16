@@ -1,0 +1,335 @@
+
+
+You are an expert mobile engineer + product-minded designer. Build an MVP for a photo app with working title:
+“PolyVerse” (aka “ShowOff” / “ShowOff Galaxy”).
+
+PRODUCT GOAL
+A curated photo-sharing/presentation app that lets users show selected photos in creative display modes WITHOUT exposing their full camera roll. Users create multiple “Boards” for different audiences (like Netflix profiles). Each board can be explored as an infinite canvas collage, a galaxy/chronological layout, or a traditional swipe-view.
+
+MVP MUST-HAVES
+1) Safety + Curation
+- The app NEVER shows the device camera roll except inside the import picker.
+- Only photos the user intentionally imports exist inside the app.
+- Presentation Mode allows handing the phone to someone without risk of leaving the app or seeing private photos.
+
+2) Boards / Audience Profiles
+- First screen is a “Board picker” like Netflix profiles (grid of tiles).
+- Default boards: Friends, Work, Family, Public.
+- User can add a new board: choose a name + thumbnail icon (use a small set of built-in icons for MVP).
+- Each board stores its own layout + background + items.
+
+3) Three Viewing Modes per Board
+A) Freeform Mode (infinite canvas collage):
+   - Photos placed freely in world coordinates.
+   - Gestures: pan/zoom the camera; drag/scale/rotate individual photos; layer forward/back.
+   - Autosave positions.
+
+B) Galaxy Mode (chronological constellation):
+   - Automatically positions photos on a left-to-right timeline:
+     older photos to the left, newer to the right.
+   - Still zoom/pan like a star map.
+   - Use lightweight “constellation” lines between nearby photos (optional MVP “nice-to-have”).
+   - This mode is computed from each photo’s creation date (use EXIF if available; fallback to import date).
+
+C) Focus Mode (traditional swipe):
+   - Fullscreen photo viewer with left/right swipe.
+   - Uses only the photos in this board.
+
+4) Background Customization
+Per board, allow setting background as:
+- Solid color (color picker or preset palette)
+- Gradient (pick two colors + direction)
+- Custom background image upload (optional but desired; can be MVP+ if time)
+
+5) Presentation Mode (Safety Mode)
+- Toggle “Present” inside a board.
+- When enabled:
+  - Hide editing controls (no import/delete/handles).
+  - Disable board switching and block accidental back navigation (or require exit confirmation).
+  - Viewer can only explore (pan/zoom/swipe depending on mode).
+  - Provide “Exit Present Mode” that requires deliberate action (press-and-hold or confirm dialog).
+
+PLATFORM + STACK (choose best MVP path)
+- React Native + Expo + TypeScript.
+- Importing photos: expo-image-picker.
+- Local file storage: expo-file-system (copy imported images into app sandbox).
+- Persistence: SQLite via expo-sqlite (or another local store if you strongly prefer).
+- Gestures: react-native-gesture-handler + react-native-reanimated.
+- Rendering:
+  - Prefer @shopify/react-native-skia for high-performance infinite canvas and transformations.
+  - If Skia complicates too much, use standard RN views but keep it performant.
+
+DATA MODEL (local)
+Boards table:
+- id (uuid)
+- name (string)
+- icon (string enum)
+- backgroundType ('solid'|'gradient'|'image')
+- backgroundSolid (hex nullable)
+- backgroundGradient (json: {startHex,endHex,direction} nullable)
+- backgroundImageUri (string nullable)
+- createdAt, updatedAt
+
+BoardItems table:
+- id (uuid)
+- boardId (fk)
+- localUri (string) // file in app documents
+- createdAt (datetime) // when imported
+- takenAt (datetime nullable) // from EXIF if available
+- x, y (number) // world coords for freeform
+- width, height (number)
+- rotation (number radians)
+- zIndex (int)
+
+FILE STORAGE
+When importing:
+- Copy photo into app sandbox:
+  /documents/polyverse/<boardId>/<itemId>.<ext>
+- Never delete from the device camera roll.
+- Deleting an item only removes it from the app sandbox + DB.
+
+UI / SCREENS
+1) BoardPickerScreen (Netflix-style tile grid)
+   - List boards, add board button.
+2) BoardScreen
+   - Header: board name + mode switcher (Freeform | Galaxy | Focus) + Present toggle
+   - Canvas area:
+     - FreeformCanvas / GalaxyCanvas / FocusViewer
+   - Edit controls (hidden during Present):
+     - Import photos
+     - Delete selected
+     - Bring forward / send back
+     - Background settings
+
+IMPLEMENTATION DETAILS (important)
+- Use a camera transform (translate + scale) for the canvas.
+- Store items in world coords.
+- Hit-testing: convert screen -> world; detect tapped item.
+- Autosave changes debounced.
+- Galaxy mode layout:
+  - Sort items by takenAt/createdAt.
+  - Map time to X axis (normalize between min/max dates).
+  - Place Y positions using a simple spread algorithm (e.g., sine wave or Poisson-ish jitter) to avoid overlap.
+  - Keep clusters visually pleasing.
+
+DELIVERABLES
+- Working Expo project with the described screens and features.
+- Clean TS types.
+- Local persistence + file handling.
+- Stable gestures for freeform.
+- README with setup instructions + known limitations.
+
+QUALITY BAR
+- Prioritize smoothness (avoid jank).
+- Keep UI minimal and clear.
+- Handle permission errors and canceled imports.
+- No backend/auth/cloud in MVP.
+
+Start by scaffolding the project, then implement:
+BoardPicker -> Freeform mode end-to-end -> persistence -> Presentation Mode -> Galaxy Mode -> Focus Mode -> Background settings.
+
+
+
+OTHER INSTRUCTIONS:
+
+You are an expert frontend engineer + creative-coding UI designer. Build a WEB-FIRST MVP for an app with working title:
+“PolyVerse” (aka “ShowOff” / “ShowOff Galaxy”).
+
+PRODUCT GOAL
+A curated photo-sharing/presentation web app that lets a user import/select photos into “Boards” and explore them in creative display modes WITHOUT exposing private photos outside of what the user explicitly imports. The experience is an interactive “galaxy / constellation” of photos that can also switch to freeform collage or traditional swipe focus view. It must feel smooth and artful.
+
+MVP POSITIONING
+This is a “safe presentation space” for showing photos to a selected group or publicly without scrolling a phone camera roll. It’s spatial, explorable, and designed for presentation.
+
+STACK (web)
+- Next.js (App Router) + TypeScript
+- Styling: Tailwind CSS
+- Rendering:
+  - Prefer HTML Canvas 2D for MVP (fast to ship) OR PixiJS if you believe it’s necessary.
+  - Do NOT use heavy 3D unless justified. Optional “nice to have”: subtle WebGL shader glow.
+- State management: Zustand (simple)
+- Persistence: IndexedDB (via idb library) for local-first storage
+- Image storage: Store image blobs in IndexedDB; create object URLs at runtime
+- EXIF date extraction: exifr (or similar) for takenAt; fallback to import date
+- Gestures/inputs:
+  - Pointer events (mouse/touch), wheel zoom, trackpad pinch (best effort), keyboard shortcuts
+  - Optional helper: d3-zoom OR custom camera transform logic
+
+MVP MUST-HAVES
+1) Boards / Audience Profiles
+- Home screen = Board picker (Netflix-style tile grid).
+- Default boards: Friends, Work, Family, Public.
+- Create board: name + icon (use built-in icon set) + optional cover thumbnail.
+- Each board has independent items + background + layout settings.
+
+2) Three Viewing Modes per Board
+A) Freeform Mode (infinite canvas collage):
+   - Infinite world coords; camera pan/zoom.
+   - Photos as items with x,y,width,height,rotation,zIndex.
+   - Drag to move a photo, rotate (modifier key), scale (handles or wheel+modifier).
+   - Layering controls (bring forward/back).
+   - Autosave.
+
+B) Galaxy Mode (chronological constellation):
+   - Automatically position photos on a left-to-right timeline:
+     older on left, newer on right.
+   - Y position uses pleasing spread/jitter to reduce overlaps.
+   - Optional: draw subtle lines between nearby items (constellation effect).
+   - Camera still pans/zooms like a star map.
+   - Layout recomputes when items added/removed or when toggling mode.
+
+C) Focus Mode (traditional swipe view):
+   - Fullscreen single-photo view with left/right navigation.
+   - Keyboard arrows + swipe on touch.
+
+3) Background Customization (per board)
+- Background types:
+  - Solid color (picker)
+  - Gradient (two colors + direction)
+  - Custom background image upload (store in IndexedDB)
+- Background affects canvas rendering.
+
+4) Import Photos (curated)
+- Import from local file system using file input (multi-select).
+- Only those files appear in app. No external scanning.
+- For each image:
+  - Extract takenAt from EXIF if possible; else use import date.
+  - Store image blob in IndexedDB.
+  - Create a new BoardItem record.
+
+5) Presentation Mode (Safety Mode)
+- Toggle “Present”.
+- When enabled:
+  - Hide editing UI (no import/delete/transform handles).
+  - Disable navigation away from board (or require confirm dialog).
+  - Allow only exploration (pan/zoom in Freeform/Galaxy; swipe in Focus).
+  - Provide “Exit Present Mode” requiring deliberate action (press-and-hold for 800ms or confirm).
+
+DATA MODEL (local-first)
+Board:
+- id: string
+- name: string
+- icon: string
+- coverItemId?: string
+- background:
+  - type: 'solid'|'gradient'|'image'
+  - solidHex?: string
+  - gradient?: {startHex:string,endHex:string,direction:'vertical'|'horizontal'|'diag1'|'diag2'}
+  - imageBlobId?: string
+- createdAt, updatedAt
+
+ImageBlob:
+- id: string
+- blob: Blob
+- mime: string
+- filename?: string
+- width?: number
+- height?: number
+- takenAt?: number (timestamp)
+- importedAt: number
+
+BoardItem:
+- id: string
+- boardId: string
+- imageBlobId: string
+- takenAt?: number
+- createdAt: number
+- transform (freeform):
+  - x: number
+  - y: number
+  - width: number
+  - height: number
+  - rotation: number
+  - zIndex: number
+
+GalaxyLayoutCache (optional):
+- boardId: string
+- itemId -> {x,y,scale?,rotation?} computed positions
+
+RENDERING + CAMERA (important)
+- Maintain camera state: {x,y,zoom} representing world->screen transform.
+- Render loop:
+  - Clear background (solid/gradient/image)
+  - Apply camera transform
+  - Draw items sorted by zIndex
+  - Optional glow/outline for selected item
+- Hit-testing:
+  - Convert pointer screen coords to world coords.
+  - For each item (reverse zIndex), check bounding box; rotation-aware if possible, else approximate for MVP.
+- Performance:
+  - Use requestAnimationFrame for smooth interactions.
+  - Cache loaded Image objects created from blobs/object URLs.
+  - Throttle expensive operations (layout recompute, DB writes).
+
+UI / PAGES
+1) / (BoardPicker)
+- grid of board tiles
+- add board modal
+
+2) /board/[id]
+- Top bar: board name, mode tabs (Freeform | Galaxy | Focus), Present toggle
+- Left/Right side panel (hidden during Present):
+  - Import photos
+  - Background settings
+  - Layer controls (front/back)
+  - Delete selected
+  - “Set as cover” for board tile
+- Main content:
+  - Canvas view (Freeform/Galaxy)
+  - Focus viewer (in Focus mode)
+
+INTERACTIONS (web-friendly)
+- Pan: click-drag background OR spacebar+drag
+- Zoom: wheel/trackpad; zoom centered on cursor
+- Select: click item
+- Move item: drag selected
+- Rotate: R key + drag (or shift+wheel)
+- Scale: handles OR alt+wheel
+- Reset camera: double-tap background or button
+- Focus item: double-click item to zoom to it
+
+DELIVERABLES
+- A working Next.js project with:
+  - Local-first persistence (IndexedDB) for boards, items, and image blobs
+  - Board picker + board screen
+  - Freeform mode end-to-end
+  - Presentation mode
+  - Galaxy mode (chronological layout)
+  - Focus mode
+  - Background customization
+- README with run instructions and design notes
+- Clean TypeScript types + modular code organization
+
+PROJECT STRUCTURE (suggested)
+- /app/page.tsx (BoardPicker)
+- /app/board/[id]/page.tsx (BoardScreen)
+- /src/store/useAppStore.ts (Zustand)
+- /src/db/indexedDb.ts (idb helpers)
+- /src/canvas/renderer.ts (draw loop)
+- /src/canvas/camera.ts (camera math)
+- /src/canvas/hittest.ts
+- /src/layout/galaxyLayout.ts
+- /src/components/BoardTile.tsx
+- /src/components/TopBar.tsx
+- /src/components/SidePanel.tsx
+- /src/components/PresentOverlay.tsx
+- /src/components/FocusViewer.tsx
+
+BUILD ORDER (follow this)
+1) Scaffold Next.js + Tailwind + Zustand + idb
+2) BoardPicker CRUD (create/list/open)
+3) BoardScreen with Freeform Canvas + import images + persistence
+4) Camera pan/zoom + selection + drag move + basic transforms
+5) Presentation Mode restrictions
+6) Galaxy Mode layout algorithm + constellation lines
+7) Focus Mode viewer + navigation
+8) Background settings (solid/gradient/image)
+9) Polish: keyboard shortcuts, set cover, nicer UI
+
+QUALITY BAR
+- Keep the experience smooth and responsive.
+- Minimal, clean UI. The “art” should come from the canvas visuals.
+- Robust error handling (large files, canceled import, DB issues).
+- No backend/auth in MVP.
+
+Now implement the project with production-quality code and sensible defaults.
